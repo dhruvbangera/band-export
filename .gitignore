@@ -1,0 +1,5 @@
+*_health_*.json
+band_backup_*.json
+.playwright-mcp/
+.claude/
+.DS_Store

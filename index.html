@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'">
+<title>Band Export</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 18px/1.4 system-ui, sans-serif; max-width: 30rem; margin: 0 auto; padding: 1rem; }
+  section { border: 1px solid #8886; border-radius: 12px; padding: 1rem; margin: 1rem 0; }
+  h2 { margin: 0; }
+  p { white-space: pre-line; }
+  button { font: inherit; width: 100%; min-height: 3rem; margin-top: .5rem; }
+  label { display: block; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Band Export</h1>
+<p id="status" role="status">Loading…</p>
+<section>
+  <h2>Dad</h2>
+  <p id="Dad-info"></p>
+  <button id="Dad-sync">Sync Dad's band</button>
+  <button id="Dad-analyze">Analyze Dad with ChatGPT</button>
+</section>
+<section>
+  <h2>Mom</h2>
+  <p id="Mom-info"></p>
+  <button id="Mom-sync">Sync Mom's band</button>
+  <button id="Mom-analyze">Analyze Mom with ChatGPT</button>
+</section>
+<details>
+  <summary>Backup</summary>
+  <p>The backup is not encrypted. Keep it somewhere private.</p>
+  <button id="backup">Save backup</button>
+  <label>Restore a backup <input id="restore" type="file" accept=".json,application/json"></label>
+</details>
+<script type="module" src="app.js"></script>
+</body>
+</html>
