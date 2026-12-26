@@ -1,6 +1,8 @@
 import { STREAMS, BATTERY, VERSION, START, CONTINUE, request, stripEnd, split, identity, toHex, buildExport } from './band.js';
 
-const SERVICE = 0xfff0, WRITE = 0xfff6, NOTIFY = 0xfff7;
+// Full UUID strings, because Bluefy rejects the short numeric form.
+const uuid = short => `0000${short}-0000-1000-8000-00805f9b34fb`;
+const SERVICE = uuid('fff0'), WRITE = uuid('fff6'), NOTIFY = uuid('fff7');
 const PEOPLE = ['Dad', 'Mom'];
 const $ = id => document.getElementById(id);
 const say = text => { $('status').textContent = text; };
@@ -36,6 +38,7 @@ const setInfo = (person, value) => localStorage.setItem(person, JSON.stringify(v
 async function sync(person) {
   if (!navigator.bluetooth) throw new Error('This browser has no Bluetooth. On iPhone, open this page in the Bluefy app.');
   const known = info(person);
+  say('Choosing the band…');
   const device = await navigator.bluetooth.requestDevice({
     filters: [known.band ? { name: known.band } : { namePrefix: 'Hume Band' }],
     optionalServices: [SERVICE],
@@ -176,7 +179,7 @@ async function render() {
 async function run(action) {
   document.querySelectorAll('button').forEach(b => { b.disabled = true; });
   try { say(await action()); }
-  catch (e) { say(e.name === 'NotFoundError' ? 'No band chosen. Close the Hume app on the phone that uses this band, then try again.' : `Problem: ${e.message}`); }
+  catch (e) { say(e?.name === 'NotFoundError' ? 'No band chosen. Close the Hume app on the phone that uses this band, then try again.' : `Problem during "${$('status').textContent}" ${e?.message ?? `Bluetooth error ${JSON.stringify(e)}`}`); }
   document.querySelectorAll('button').forEach(b => { b.disabled = false; });
   await render();
 }
