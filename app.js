@@ -150,9 +150,9 @@ async function shareFile(person) {
   const rows = await load(person);
   if (!rows.length) throw new Error(`No data for ${NAMES[person]} yet. Sync first.`);
   const file = jsonFile(`${NAMES[person].toLowerCase()}_health_report_request_${today()}.json`, buildExport(NAMES[person], rows, info(person)));
-  if (await share(file)) return 'File sent. In ChatGPT, just press send: the prompt is inside the file.';
+  if (await share(file)) return 'File sent. Now press send in ChatGPT.';
   download(file);
-  return `Saved ${file.name}. Attach it in ChatGPT and press send: the prompt is inside the file.`;
+  return `Saved ${file.name}. Attach it in ChatGPT and press send.`;
 }
 async function backup() {
   const records = (await Promise.all(PEOPLE.map(load))).flat();
@@ -180,11 +180,11 @@ function when(iso) {
 }
 async function render() {
   for (const person of PEOPLE) {
-    const { band, lastSync, incomplete = [] } = info(person);
+    const { lastSync, incomplete = [] } = info(person);
     const count = (await load(person)).length;
     $(`${person}-info`).textContent = lastSync
-      ? `Synced ${when(lastSync)}\n${count.toLocaleString()} records · ${band}${incomplete.length ? `\nIncomplete: ${incomplete.map(s => LABELS[s]).join(', ')}` : ''}`
-      : 'Not synced yet\nKeep the band close to this phone';
+      ? `Synced ${when(lastSync)}\n${count.toLocaleString()} records${incomplete.length ? `\nIncomplete: ${incomplete.map(s => LABELS[s]).join(', ')}` : ''}`
+      : 'Not synced yet';
     // The highlighted button is the next thing to do.
     $(`${person}-analyze`).disabled = !count;
     $(`${person}-analyze`).classList.toggle('main', count > 0);
@@ -222,4 +222,4 @@ $('restore').onchange = e => { const [file] = e.target.files; e.target.value = '
 navigator.storage?.persist?.();
 await render();
 say('');
-$('version').textContent = 'Version 8';
+$('version').textContent = 'Version 9';
