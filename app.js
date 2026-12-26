@@ -1,4 +1,4 @@
-import { STREAMS, BATTERY, VERSION, START, CONTINUE, request, stripEnd, split, identity, toHex, buildExport } from './band.js?v=5';
+import { STREAMS, BATTERY, VERSION, START, CONTINUE, request, stripEnd, split, identity, toHex, buildExport } from './band.js?v=7';
 
 // Full UUID strings, because Bluefy rejects the short numeric form.
 const uuid = short => `0000${short}-0000-1000-8000-00805f9b34fb`;
@@ -128,8 +128,9 @@ async function sync(person) {
 }
 
 // ---- files ----
-// Short, with the key words first, because ChatGPT can cut shared text. The full instructions are in the file.
-const PROMPT = 'Follow "analysis_instructions" in the attached file exactly and write my full weekly health report.';
+// ChatGPT sometimes keeps only the first word of shared text, once right before a quote mark. So: no quotes or
+// punctuation, and the file itself carries the whole request.
+const PROMPT = 'Write my full weekly health report using the instructions in the attached file';
 
 function download(file) {
   const a = document.createElement('a');
@@ -153,7 +154,7 @@ async function shareFile(person) {
   navigator.clipboard?.writeText(PROMPT).catch(() => {});
   const rows = await load(person);
   if (!rows.length) throw new Error(`No data for ${NAMES[person]} yet. Sync first.`);
-  const file = jsonFile(`${NAMES[person].toLowerCase()}_health_${today()}.json`, buildExport(NAMES[person], rows, info(person)));
+  const file = jsonFile(`${NAMES[person].toLowerCase()}_health_report_request_${today()}.json`, buildExport(NAMES[person], rows, info(person)));
   if (await share(file, PROMPT)) return 'Sent. If the prompt is missing in ChatGPT, paste it: it is already copied.';
   download(file);
   return `Saved ${file.name}. Attach it in ChatGPT and paste the prompt, which is copied.`;
@@ -226,4 +227,4 @@ $('restore').onchange = e => { const [file] = e.target.files; e.target.value = '
 navigator.storage?.persist?.();
 await render();
 say('');
-$('version').textContent = 'Version 6';
+$('version').textContent = 'Version 7';
