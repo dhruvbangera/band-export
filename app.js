@@ -191,4 +191,4 @@ $('backup').onclick = () => run(backup);
 $('restore').onchange = e => { const [file] = e.target.files; e.target.value = ''; if (file) run(() => restore(file)); };
 navigator.storage?.persist?.();
 await render();
-say('Ready.');
+say('Ready. Version 2.');
