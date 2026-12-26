@@ -106,11 +106,23 @@ const NOTES = {
   spo2: 'Wearable blood oxygen estimate, percent.',
 };
 
-// What Hume's paid plan adds over the free app: a weekly report, coaching and action plans.
-const PAID_TIER = `WRITE ONLY THESE THREE SECTIONS
-1. WEEKLY REPORT: the 3 to 5 most important things that changed or connect across sleep, recovery, stress and activity, and why they matter. For each, the evidence and your confidence. Fewer if fewer hold up.
-2. COACHING: what is helping and what is hurting recovery, explained plainly as a personal coach would.
-3. ACTION PLAN: at most 3 specific actions for the next 7 days, including one simple movement or workout suggestion, each tied to a finding, with timing and what should change in the data if it works. No supplements, restrictive diets or medication changes. Mention a doctor only for something persistent, without diagnosing.`;
+// Follows the layout of the paid reports in Hume's App Store screenshots (December 2026).
+const PAID_TIER = `FORMAT: write it like a premium health app's weekly report, as short cards with these exact headings, small tables, status words and arrows (▲ better, ▼ worse, ● steady). No long paragraphs. Numbers appear only as evidence.
+
+# Weekly Health Report, with this week's dates
+One status (Strong, Steady or Strained), a confidence rating in %, and one sentence on the week's main story.
+**Contributors** table: Sleep quality, Recovery, Activity balance, Stress balance. Columns: grade A to D against my own baseline, arrow against last week, the reason behind it. Say once that grades are your estimate, not Hume's.
+# Cardiovascular Report
+**Circadian Readiness** table: morning 6-12, afternoon 12-18, evening 18-22, night 22-6. Rate each Optimal, Moderate, Suboptimal or Low from my hourly heart rate, HRV and stress, with a bar such as ███░. Then my best window for exercise and for winding down.
+**Resting HR and HRV Relationship**: how they move together in me, my own best range for each, and what precedes good and bad nights.
+# Coach Insights
+2 or 3 cards: a bold headline, what connects to what, evidence, confidence.
+# Your Plan
+Table of at most 3 actions for the next 7 days: what, when, target, which insight it serves. Include one simple workout. No supplements, restrictive diets or medication changes.
+# Next Milestone
+One measurable goal to check in next week's report.
+
+If there is no earlier week, write "building baseline" instead of arrows. Mention a doctor only for something persistent, without diagnosing.`;
 
 const INSTRUCTIONS = `You are a careful health-data analyst, not a doctor. Use only this file, for the person named in "subject".
 
@@ -134,7 +146,7 @@ LOOK FOR
 
 ${PAID_TIER}
 
-End with one or two lines on the limits of this data, and up to 3 questions whose answers would sharpen the next report.`;
+This week means the latest 7 days in the file; last week means the 7 before. End with one or two lines on the limits of this data.`;
 
 // rows: [{ stream, hex, fetched }] for one person.
 export function buildExport(person, rows, info) {
@@ -207,25 +219,30 @@ function sleepLines(data) {
 // shortcut: 6,500 characters is the limit the owner's habit tracker uses, raise it if longer links prove to work.
 export function chatLink({ data }, limit = 6500) {
   const hrvOn = day => data.hrv.rows.filter(r => r[0].startsWith(day));
-  const days = data.total.rows.filter(r => r[1] || hrvOn(r[0]).length).slice(-14); // the band can hold an empty day
+  const used = data.total.rows.filter(r => r[1] || hrvOn(r[0]).length); // the band can hold an empty day
+  const latest = used.at(-1)?.[0] ?? data.sleep.rows.at(-1)?.[0].slice(0, 10) ?? new Date().toISOString().slice(0, 10);
+  const back = n => new Date(ms(`${latest} 00:00:00`) - n * 1440 * MINUTE).toISOString().slice(0, 10);
+  const days = used.filter(r => r[0] >= back(13));
   const daily = days.map(([day, steps, , , kcal, active]) => {
     const v = hrvOn(day);
     return [day.slice(5), steps, active, Math.round(kcal), mean(v.map(r => r[3])), mean(v.map(r => r[1])), mean(v.map(r => r[4]))].join('_');
   });
-  const hourly = days.slice(-7).map(([day]) => {
+  const hourly = days.filter(r => r[0] >= back(6)).map(([day]) => {
     const hours = Array.from({ length: 24 }, (_, h) => `${day} ${pad(h)}`);
     const line = (name, value) => `${name}_${hours.map(value).join('_')}`;
     const steps = h => data.steps.rows.filter(r => r[0].startsWith(h)).reduce((n, r) => n + r[1], 0) || '';
     return [day.slice(5), line('hr', h => mean(hrvOn(h).map(r => r[3]))), line('hrv', h => mean(hrvOn(h).map(r => r[1]))),
       line('stress', h => mean(hrvOn(h).map(r => r[4]))), line('steps', steps)].join('\n');
   });
-  const nights = sleepLines(data).slice(-14);
+  const nights = sleepLines({ ...data, sleep: { rows: data.sleep.rows.filter(r => r[0] >= back(13)) } });
   for (;;) {
-    const text = `Act as my health coach. I have the free Hume app, which already shows my scores, sleep, heart rate, HRV, oxygen, stress and steps. Do not repeat or summarize those. Give only what Hume's paid plan adds.
+    const text = `Act as my health coach. I have the free Hume app, which already shows my scores, sleep, heart rate, HRV, oxygen, stress and steps. Never repeat or summarize those. Give only what its paid plan adds.
 
 ${PAID_TIER}
 
-Use only the data below and compare me with my own baseline. Empty means not measured. Under 14 days, claim no long-term trends. Never invent values or Hume scores. Stages are inferred and today may be partial.
+Use only the data below and compare me with my own baseline. Empty means not measured. Never invent values or a Hume score. Sleep stages are inferred and the last day may be partial.
+
+THIS WEEK ${back(6).slice(5)} to ${latest.slice(5)}, LAST WEEK ${back(13).slice(5)} to ${back(7).slice(5)}
 
 DAYS date_steps_activeMin_kcal_hr_hrv_stress
 ${daily.join('\n')}

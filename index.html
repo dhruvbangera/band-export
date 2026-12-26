@@ -12,7 +12,8 @@
   h2 { margin: 0; }
   p { white-space: pre-line; }
   button { font: inherit; width: 100%; min-height: 3rem; margin-top: .5rem; }
-  section a { display: block; box-sizing: border-box; padding: .75rem; margin-top: .5rem; border-radius: 8px; background: #0a6b50; color: #fff; text-align: center; text-decoration: none; }
+  .main { border: 0; border-radius: 8px; background: #0a6b50; color: #fff; }
+  section a { display: block; padding: .75rem 0 0; text-align: center; }
   section a[hidden] { display: none; }
   label { display: block; margin-top: 1rem; }
 </style>
@@ -24,15 +25,15 @@
   <h2>Vii</h2>
   <p id="Dad-info"></p>
   <button id="Dad-sync">Sync Vii's band</button>
-  <a id="Dad-analyze" hidden>Analyze Vii in ChatGPT</a>
-  <button id="Dad-file">Send full data file instead</button>
+  <button id="Dad-analyze" class="main">Analyze Vii in ChatGPT</button>
+  <a id="Dad-quick" hidden>Quick analysis without a file</a>
 </section>
 <section>
   <h2>Dee</h2>
   <p id="Mom-info"></p>
   <button id="Mom-sync">Sync Dee's band</button>
-  <a id="Mom-analyze" hidden>Analyze Dee in ChatGPT</a>
-  <button id="Mom-file">Send full data file instead</button>
+  <button id="Mom-analyze" class="main">Analyze Dee in ChatGPT</button>
+  <a id="Mom-quick" hidden>Quick analysis without a file</a>
 </section>
 <details>
   <summary>Backup</summary>
@@ -40,6 +41,6 @@
   <button id="backup">Save backup</button>
   <label>Restore a backup <input id="restore" type="file" accept=".json,application/json"></label>
 </details>
-<script type="module" src="app.js?v=3"></script>
+<script type="module" src="app.js?v=4"></script>
 </body>
 </html>

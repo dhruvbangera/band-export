@@ -85,5 +85,7 @@ test('the ChatGPT link joins sleep blocks, survives decoding and stays under the
   assert.match(text, /\n06-20_0100_50_60_60_10_1_60_50_50_150_40_40__50\n/);
   assert.match(text, /\n06-20_1020_30_200_60_40_50\n/);
   assert.match(text, /\n06-20\nhr_60_60/);
+  assert.match(text, /THIS WEEK 06-14 to 06-20, LAST WEEK 06-07 to 06-13/);
+  assert.doesNotMatch(text, /\n06-06_/);
   assert.doesNotMatch(text, /NaN|undefined|null/);
 });

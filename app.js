@@ -1,4 +1,4 @@
-import { STREAMS, BATTERY, VERSION, START, CONTINUE, request, stripEnd, split, identity, toHex, buildExport, chatLink } from './band.js?v=3';
+import { STREAMS, BATTERY, VERSION, START, CONTINUE, request, stripEnd, split, identity, toHex, buildExport, chatLink } from './band.js?v=4';
 
 // Full UUID strings, because Bluefy rejects the short numeric form.
 const uuid = short => `0000${short}-0000-1000-8000-00805f9b34fb`;
@@ -118,9 +118,9 @@ async function sync(person) {
 }
 
 // ---- files ----
-const PROMPT = 'Analyze the attached band data by following "analysis_instructions" inside the file. ' +
-  'Run code over every row. I already have the free Hume app, so do not repeat metrics, scores or summaries it shows me: ' +
-  'give me only the deeper patterns, links between metrics, early warnings and next steps. ' +
+const PROMPT = 'Write my premium weekly health report from the attached band data. ' +
+  'Follow "analysis_instructions" inside the file exactly, including its headings and tables, and run code over every row. ' +
+  'I already have the free Hume app, so do not repeat metrics, scores or summaries it shows me. ' +
   'If no file is attached yet, ask me to attach it.';
 
 function download(file) {
@@ -172,7 +172,7 @@ async function render() {
     const rows = await load(person);
     const count = rows.length;
     // A plain link tapped by the user is what lets iOS open the ChatGPT app.
-    const link = $(`${person}-analyze`);
+    const link = $(`${person}-quick`);
     link.hidden = !count;
     if (count) {
       const { url, text } = chatLink(buildExport(NAMES[person], rows, info(person)));
@@ -186,17 +186,18 @@ async function render() {
 }
 async function run(action) {
   document.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  say('');
   try { say(await action()); }
-  catch (e) { say(e?.name === 'NotFoundError' ? 'No band chosen. Close the Hume app on the phone that uses this band, then try again.' : `Problem during "${$('status').textContent}" ${e?.message ?? `Bluetooth error ${JSON.stringify(e)}`}`); }
+  catch (e) { say(e?.name === 'NotFoundError' ? 'No band chosen. Close the Hume app on the phone that uses this band, then try again.' : `Problem${$('status').textContent && ` during "${$('status').textContent}"`}: ${e?.message ?? `Bluetooth error ${JSON.stringify(e)}`}`); }
   document.querySelectorAll('button').forEach(b => { b.disabled = false; });
   await render();
 }
 for (const person of PEOPLE) {
   $(`${person}-sync`).onclick = () => run(() => sync(person));
-  $(`${person}-file`).onclick = () => run(() => shareFile(person));
+  $(`${person}-analyze`).onclick = () => run(() => shareFile(person));
 }
 $('backup').onclick = () => run(backup);
 $('restore').onchange = e => { const [file] = e.target.files; e.target.value = ''; if (file) run(() => restore(file)); };
 navigator.storage?.persist?.();
 await render();
-say('Ready. Version 3.');
+say('Ready. Version 4.');
