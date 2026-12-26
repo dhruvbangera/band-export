@@ -128,10 +128,8 @@ async function sync(person) {
 }
 
 // ---- files ----
-const PROMPT = 'Write my premium weekly health report from the attached band data. ' +
-  'Follow "analysis_instructions" inside the file exactly, including its headings and tables, and run code over every row. ' +
-  'I already have the free Hume app, so do not repeat metrics, scores or summaries it shows me. ' +
-  'If no file is attached yet, ask me to attach it.';
+// Short, with the key words first, because ChatGPT can cut shared text. The full instructions are in the file.
+const PROMPT = 'Follow "analysis_instructions" in the attached file exactly and write my full weekly health report.';
 
 function download(file) {
   const a = document.createElement('a');
@@ -228,4 +226,4 @@ $('restore').onchange = e => { const [file] = e.target.files; e.target.value = '
 navigator.storage?.persist?.();
 await render();
 say('');
-$('version').textContent = 'Version 5';
+$('version').textContent = 'Version 6';
