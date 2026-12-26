@@ -1,7 +1,7 @@
 // Run: node --test      (synthetic records only, no real health data)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { request, stripEnd, split, identity, decode, fromHex, toHex, buildExport, STREAMS } from './band.js';
+import { request, stripEnd, split, identity, decode, fromHex, toHex, buildExport, chatLink, STREAMS } from './band.js';
 
 test('only read requests can be built', () => {
   assert.equal(toHex(request(0x56, 2)), '56020000000000000000000000000058');
@@ -64,4 +64,26 @@ test('export keeps the newest copy of a growing record and every distinct vital'
   assert.deepEqual(out.data.total.rows.map(r => r[1]), [9]);
   assert.equal(out.data.hr.rows.length, 2);
   assert.equal(out.subject, 'Mom');
+});
+
+test('the ChatGPT link joins sleep blocks, survives decoding and stays under the limit', () => {
+  const data = Object.fromEntries(Object.keys(STREAMS).map(s => [s, { rows: [] }]));
+  for (let d = 1; d <= 20; d++) {
+    const day = `2026-06-${String(d).padStart(2, '0')}`;
+    data.total.rows.push([day, 1000 + d, 0, 1, 200.4, 30]);
+    for (let h = 0; h < 24; h++) {
+      const at = `${day} ${String(h).padStart(2, '0')}:10:00`;
+      data.hrv.rows.push([at, 40, 50, 60, 50, 120, 70]);
+      data.steps.rows.push([at, 500, 1, 1]);
+    }
+  }
+  data.sleep.rows.push(['2026-06-20 01:00:00', 120, '2x60 5x10 1x50'], ['2026-06-20 03:00:00', 60, '3x60']);
+  data.hr.rows.push(['2026-06-20 01:30:00', 60], ['2026-06-20 03:30:00', 50]);
+  const { url, text } = chatLink({ data });
+  assert.ok(url.length <= 6500);
+  assert.equal(new URL(url).searchParams.get('q'), text);
+  assert.match(text, /\n06-20_0100_50_60_60_10_1_60_50_50_150_40_40__50\n/);
+  assert.match(text, /\n06-20_1020_30_200_60_40_50\n/);
+  assert.match(text, /\n06-20\nhr_60_60/);
+  assert.doesNotMatch(text, /NaN|undefined|null/);
 });

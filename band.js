@@ -106,6 +106,12 @@ const NOTES = {
   spo2: 'Wearable blood oxygen estimate, percent.',
 };
 
+// What Hume's paid plan adds over the free app: a weekly report, coaching and action plans.
+const PAID_TIER = `WRITE ONLY THESE THREE SECTIONS
+1. WEEKLY REPORT: the 3 to 5 most important things that changed or connect across sleep, recovery, stress and activity, and why they matter. For each, the evidence and your confidence. Fewer if fewer hold up.
+2. COACHING: what is helping and what is hurting recovery, explained plainly as a personal coach would.
+3. ACTION PLAN: at most 3 specific actions for the next 7 days, including one simple movement or workout suggestion, each tied to a finding, with timing and what should change in the data if it works. No supplements, restrictive diets or medication changes. Mention a doctor only for something persistent, without diagnosing.`;
+
 const INSTRUCTIONS = `You are a careful health-data analyst, not a doctor. Use only this file, for the person named in "subject".
 
 THE READER ALREADY HAS THE FREE HUME APP. It shows them their scores, sleep duration and stages, heart rate, HRV, blood oxygen, temperature, stress, steps and calories. Do not repeat any of that: no list of averages, ranges, totals, latest readings or per-metric summaries. Quote a number only as evidence for a finding the app does not show. If a paragraph could be read off a Hume screen, delete it.
@@ -126,11 +132,9 @@ LOOK FOR
 4. Daily rhythm: repeating times of high strain or good recovery, and how regular the body clock is.
 5. Early warnings: several metrics drifting from baseline together, such as higher heart rate and temperature with lower HRV.
 
-ANSWER WITH
-1. The 3 to 5 most useful findings the app does not show, strongest first. For each: what you found, the evidence, the likely explanation, another possible explanation, and confidence. Give fewer if fewer hold up.
-2. What to do in the coming days: at most 3 specific actions, each tied to a finding, with what should change in the data if it works. No supplements, restrictive diets or medication changes.
-3. What to watch, and anything persistent worth raising with a doctor, without diagnosing. Blood pressure values are cuffless estimates: use only their direction, and suggest a validated upper-arm cuff to confirm.
-4. One or two lines on the limits of this data, and up to 3 questions whose answers would sharpen the next analysis.`;
+${PAID_TIER}
+
+End with one or two lines on the limits of this data, and up to 3 questions whose answers would sharpen the next report.`;
 
 // rows: [{ stream, hex, fetched }] for one person.
 export function buildExport(person, rows, info) {
@@ -166,4 +170,76 @@ export function buildExport(person, rows, info) {
     not_available: 'Hume app or cloud scores, coaching and reports are not stored on the band and are not included.',
     data,
   };
+}
+
+const mean = values => {
+  const v = values.filter(x => x !== null && x !== undefined);
+  return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : '';
+};
+const ms = t => Date.parse(`${t.replace(' ', 'T')}Z`);
+const MINUTE = 60000;
+
+// Joins consecutive sleep blocks and measures each sleep. One text line per sleep.
+function sleepLines(data) {
+  const sleeps = [];
+  for (const [start, minutes, stages] of data.sleep.rows) {
+    const at = ms(start), last = sleeps.at(-1);
+    const block = { end: at + minutes * MINUTE, stages: ` ${stages}` };
+    if (last && at - last.end <= 60 * MINUTE) { last.end = block.end; last.stages += block.stages; }
+    else sleeps.push({ start, at, ...block });
+  }
+  return sleeps.map(s => {
+    const parts = s.stages.trim().split(' ').map(x => x.split('x').map(Number));
+    const total = code => parts.reduce((n, [c, m]) => n + (c === code ? m : 0), 0);
+    const wakings = parts.filter(([c], i) => c === 5 && parts[i - 1]?.[0] !== 5).length;
+    const middle = (s.at + s.end) / 2;
+    const during = (stream, from = s.at, to = s.end) => data[stream].rows.filter(r => ms(r[0]) >= from && ms(r[0]) < to);
+    const half = (stream, column) => [mean(during(stream, s.at, middle).map(r => r[column])), mean(during(stream, middle).map(r => r[column]))];
+    const lowest = (stream) => during(stream).filter(r => r[1] !== null).reduce((a, b) => (a && a[1] <= b[1] ? a : b), null);
+    const low = lowest('hr');
+    return [s.start.slice(5, 10), s.start.slice(11, 16).replace(':', ''), total(1), total(2), total(3), total(5), wakings,
+      ...half('hr', 1), low?.[1] ?? '', low ? Math.round((ms(low[0]) - s.at) / MINUTE) : '',
+      ...half('hrv', 1), lowest('spo2')?.[1] ?? '', mean(during('hrv').map(r => r[4]))].join('_');
+  });
+}
+
+// A link that opens ChatGPT with the prompt and a compact summary typed in. A link cannot carry a file.
+// shortcut: 6,500 characters is the limit the owner's habit tracker uses, raise it if longer links prove to work.
+export function chatLink({ data }, limit = 6500) {
+  const hrvOn = day => data.hrv.rows.filter(r => r[0].startsWith(day));
+  const days = data.total.rows.filter(r => r[1] || hrvOn(r[0]).length).slice(-14); // the band can hold an empty day
+  const daily = days.map(([day, steps, , , kcal, active]) => {
+    const v = hrvOn(day);
+    return [day.slice(5), steps, active, Math.round(kcal), mean(v.map(r => r[3])), mean(v.map(r => r[1])), mean(v.map(r => r[4]))].join('_');
+  });
+  const hourly = days.slice(-7).map(([day]) => {
+    const hours = Array.from({ length: 24 }, (_, h) => `${day} ${pad(h)}`);
+    const line = (name, value) => `${name}_${hours.map(value).join('_')}`;
+    const steps = h => data.steps.rows.filter(r => r[0].startsWith(h)).reduce((n, r) => n + r[1], 0) || '';
+    return [day.slice(5), line('hr', h => mean(hrvOn(h).map(r => r[3]))), line('hrv', h => mean(hrvOn(h).map(r => r[1]))),
+      line('stress', h => mean(hrvOn(h).map(r => r[4]))), line('steps', steps)].join('\n');
+  });
+  const nights = sleepLines(data).slice(-14);
+  for (;;) {
+    const text = `Act as my health coach. I have the free Hume app, which already shows my scores, sleep, heart rate, HRV, oxygen, stress and steps. Do not repeat or summarize those. Give only what Hume's paid plan adds.
+
+${PAID_TIER}
+
+Use only the data below and compare me with my own baseline. Empty means not measured. Under 14 days, claim no long-term trends. Never invent values or Hume scores. Stages are inferred and today may be partial.
+
+DAYS date_steps_activeMin_kcal_hr_hrv_stress
+${daily.join('\n')}
+
+SLEEPS date_start_deepMin_light_rem_awake_wakings_hr1stHalf_hr2ndHalf_lowestHr_minToLowest_hrv1stHalf_hrv2ndHalf_lowestSpO2_stress
+${nights.join('\n')}
+
+HOURLY 00 to 23
+${hourly.join('\n')}`;
+    const url = `https://chatgpt.com/?q=${encodeURIComponent(text)}`;
+    if (url.length <= limit) return { url, text };
+    // Drop the oldest detail first: hours, then sleeps, then days.
+    const oldest = [hourly, nights, daily].find(lines => lines.length > 1);
+    if (!oldest) return { url, text };
+    oldest.shift();
+  }
 }

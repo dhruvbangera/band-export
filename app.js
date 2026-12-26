@@ -1,9 +1,10 @@
-import { STREAMS, BATTERY, VERSION, START, CONTINUE, request, stripEnd, split, identity, toHex, buildExport } from './band.js';
+import { STREAMS, BATTERY, VERSION, START, CONTINUE, request, stripEnd, split, identity, toHex, buildExport, chatLink } from './band.js?v=3';
 
 // Full UUID strings, because Bluefy rejects the short numeric form.
 const uuid = short => `0000${short}-0000-1000-8000-00805f9b34fb`;
 const SERVICE = uuid('fff0'), WRITE = uuid('fff6'), NOTIFY = uuid('fff7');
-const PEOPLE = ['Dad', 'Mom'];
+const PEOPLE = ['Dad', 'Mom']; // storage keys: renaming them would orphan saved records
+const NAMES = { Dad: 'Vii', Mom: 'Dee' };
 const $ = id => document.getElementById(id);
 const say = text => { $('status').textContent = text; };
 
@@ -44,9 +45,9 @@ async function sync(person) {
     optionalServices: [SERVICE],
   });
   const owner = PEOPLE.find(p => p !== person && info(p).band === device.name);
-  if (owner) throw new Error(`${device.name} is ${owner}'s band. Nothing was read.`);
-  if (known.band && known.band !== device.name) throw new Error(`${person}'s band is ${known.band}, not ${device.name}. Nothing was read.`);
-  if (!known.band && !confirm(`Is "${device.name}" ${person}'s band? It will be remembered.`)) return 'Cancelled.';
+  if (owner) throw new Error(`${device.name} is ${NAMES[owner]}'s band. Nothing was read.`);
+  if (known.band && known.band !== device.name) throw new Error(`${NAMES[person]}'s band is ${known.band}, not ${device.name}. Nothing was read.`);
+  if (!known.band && !confirm(`Is "${device.name}" ${NAMES[person]}'s band? It will be remembered.`)) return 'Cancelled.';
 
   setInfo(person, { ...known, band: device.name }); // before reading, so a failed first sync cannot mix bands
   say('Connecting…');
@@ -109,7 +110,7 @@ async function sync(person) {
       firmware: version && version.slice(1, 5).join('.'),
       incomplete,
     });
-    return `${person}: ${added} new records${battery ? `, battery ${battery[1]}%` : ''}.` +
+    return `${NAMES[person]}: ${added} new records${battery ? `, battery ${battery[1]}%` : ''}.` +
       (incomplete.length ? ` Incomplete: ${incomplete.join(', ')}. Please sync again.` : ' Complete.');
   } finally {
     device.gatt.disconnect();
@@ -139,17 +140,15 @@ async function share(file, text) {
 const jsonFile = (name, content) => new File([JSON.stringify(content)], name, { type: 'application/json' });
 const today = () => new Date().toLocaleDateString('en-CA');
 
-async function analyze(person) {
+async function shareFile(person) {
   // Copied first, while the tap still counts, in case ChatGPT takes the file but drops the text.
   navigator.clipboard?.writeText(PROMPT).catch(() => {});
   const rows = await load(person);
-  if (!rows.length) throw new Error(`No data for ${person} yet. Sync first.`);
-  const file = jsonFile(`${person.toLowerCase()}_health_${today()}.json`, buildExport(person, rows, info(person)));
+  if (!rows.length) throw new Error(`No data for ${NAMES[person]} yet. Sync first.`);
+  const file = jsonFile(`${NAMES[person].toLowerCase()}_health_${today()}.json`, buildExport(NAMES[person], rows, info(person)));
   if (await share(file, PROMPT)) return 'Sent. If the prompt is missing in ChatGPT, paste it: it is already copied.';
   download(file);
-  // A link can carry the prompt but never a file. The pause lets the download start.
-  setTimeout(() => location.assign(`https://chatgpt.com/?q=${encodeURIComponent(PROMPT)}`), 1500);
-  return `Saved ${file.name}. Opening ChatGPT: attach that file there.`;
+  return `Saved ${file.name}. Attach it in ChatGPT and paste the prompt, which is copied.`;
 }
 async function backup() {
   const records = (await Promise.all(PEOPLE.map(load))).flat();
@@ -170,7 +169,16 @@ async function restore(file) {
 async function render() {
   for (const person of PEOPLE) {
     const { band, lastSync, incomplete = [] } = info(person);
-    const count = (await load(person)).length;
+    const rows = await load(person);
+    const count = rows.length;
+    // A plain link tapped by the user is what lets iOS open the ChatGPT app.
+    const link = $(`${person}-analyze`);
+    link.hidden = !count;
+    if (count) {
+      const { url, text } = chatLink(buildExport(NAMES[person], rows, info(person)));
+      link.href = url;
+      link.onclick = () => { navigator.clipboard?.writeText(text).catch(() => {}); }; // in case the app opens empty
+    }
     $(`${person}-info`).textContent = lastSync
       ? `${band}\nLast sync: ${new Date(lastSync).toLocaleString()}\n${count} records${incomplete.length ? `, incomplete: ${incomplete.join(', ')}` : ''}`
       : 'Never synced';
@@ -185,10 +193,10 @@ async function run(action) {
 }
 for (const person of PEOPLE) {
   $(`${person}-sync`).onclick = () => run(() => sync(person));
-  $(`${person}-analyze`).onclick = () => run(() => analyze(person));
+  $(`${person}-file`).onclick = () => run(() => shareFile(person));
 }
 $('backup').onclick = () => run(backup);
 $('restore').onchange = e => { const [file] = e.target.files; e.target.value = ''; if (file) run(() => restore(file)); };
 navigator.storage?.persist?.();
 await render();
-say('Ready. Version 2.');
+say('Ready. Version 3.');
