@@ -5,7 +5,7 @@ A static page that reads the history stored on a Hume Band V2 over Bluetooth, ke
 - **Use on iPhone:** open the page in the free Bluefy app. Safari has no Bluetooth.
 - **Use on a Mac:** `python3 -m http.server 8765 --bind 127.0.0.1`, then open http://127.0.0.1:8765 in Chrome.
 - **If the band is not in the list:** close the Hume app on the phone that uses it. A band accepts one connection at a time.
-- **Analyze:** opens the share sheet with the full data file and the prompt; choose ChatGPT. iOS gives web pages no other way to pass a file.
+- **Analyze:** opens the share sheet with the full data file; choose ChatGPT and press send. The prompt is inside the file, because ChatGPT often cuts text shared with it. iOS gives web pages no other way to pass a file.
 - **After changing `app.js` or `band.js`:** raise the `?v=` numbers in `index.html` and `app.js`, or phones keep the old copy.
 - **Test:** `node --test`
 

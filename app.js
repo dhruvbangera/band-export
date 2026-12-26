@@ -128,10 +128,6 @@ async function sync(person) {
 }
 
 // ---- files ----
-// ChatGPT sometimes keeps only the first word of shared text, once right before a quote mark. So: no quotes or
-// punctuation, and the file itself carries the whole request.
-const PROMPT = 'Write my full weekly health report using the instructions in the attached file';
-
 function download(file) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file);
@@ -140,8 +136,8 @@ function download(file) {
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 // Opens the share sheet. Returns false if this browser cannot share the file.
-async function share(file, text) {
-  const data = text ? { files: [file], text } : { files: [file] };
+async function share(file) {
+  const data = { files: [file] };
   if (!navigator.canShare?.(data)) return false;
   try { await navigator.share(data); return true; }
   catch (e) { if (e.name === 'AbortError') throw CANCELLED; return false; }
@@ -149,15 +145,14 @@ async function share(file, text) {
 const jsonFile = (name, content) => new File([JSON.stringify(content)], name, { type: 'application/json' });
 const today = () => new Date().toLocaleDateString('en-CA');
 
+// Sends only the file: ChatGPT often cuts text shared with it, so the whole prompt is inside the file.
 async function shareFile(person) {
-  // Copied first, while the tap still counts, in case ChatGPT takes the file but drops the text.
-  navigator.clipboard?.writeText(PROMPT).catch(() => {});
   const rows = await load(person);
   if (!rows.length) throw new Error(`No data for ${NAMES[person]} yet. Sync first.`);
   const file = jsonFile(`${NAMES[person].toLowerCase()}_health_report_request_${today()}.json`, buildExport(NAMES[person], rows, info(person)));
-  if (await share(file, PROMPT)) return 'Sent. If the prompt is missing in ChatGPT, paste it: it is already copied.';
+  if (await share(file)) return 'File sent. In ChatGPT, just press send: the prompt is inside the file.';
   download(file);
-  return `Saved ${file.name}. Attach it in ChatGPT and paste the prompt, which is copied.`;
+  return `Saved ${file.name}. Attach it in ChatGPT and press send: the prompt is inside the file.`;
 }
 async function backup() {
   const records = (await Promise.all(PEOPLE.map(load))).flat();
@@ -227,4 +222,4 @@ $('restore').onchange = e => { const [file] = e.target.files; e.target.value = '
 navigator.storage?.persist?.();
 await render();
 say('');
-$('version').textContent = 'Version 7';
+$('version').textContent = 'Version 8';
