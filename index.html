@@ -2,45 +2,125 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b4650">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'">
 <title>Band Export</title>
 <style>
-  :root { color-scheme: light dark; }
-  body { font: 18px/1.4 system-ui, sans-serif; max-width: 30rem; margin: 0 auto; padding: 1rem; }
-  section { border: 1px solid #8886; border-radius: 12px; padding: 1rem; margin: 1rem 0; }
-  h2 { margin: 0; }
-  p { white-space: pre-line; }
-  button { font: inherit; width: 100%; min-height: 3rem; margin-top: .5rem; }
-  .main { border: 0; border-radius: 8px; background: #0a6b50; color: #fff; }
-  section a { display: block; padding: .75rem 0 0; text-align: center; }
-  section a[hidden] { display: none; }
-  label { display: block; margin-top: 1rem; }
+  :root {
+    color-scheme: dark;
+    --ink: #061417; --text: #eef7f6; --soft: #a9c4c6; --line: #ffffff1f; --panel: #0a2329cc;
+    --mint: #7fe3cb; --amber: #ffcf8a; --coral: #ffb3a3;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--ink); -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0 auto; max-width: 30rem; min-height: 100vh;
+    padding: calc(1.75rem + env(safe-area-inset-top)) 1.125rem calc(1.5rem + env(safe-area-inset-bottom));
+    font: 500 1.125rem/1.45 "Avenir Next", Avenir, system-ui, sans-serif; color: var(--text);
+    background: radial-gradient(130% 26rem at 50% -4rem, #14707c, #0b4650 45%, transparent) no-repeat;
+  }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: 1.125rem; font-weight: 600; letter-spacing: .01em; }
+
+  section, details { margin-top: 1.125rem; border: 1px solid var(--line); border-radius: 1.5rem; background: var(--panel); }
+  section { padding: 1.25rem; animation: rise .5s both cubic-bezier(.2, .8, .2, 1); }
+  section + section { animation-delay: .08s; }
+  header { display: flex; gap: 1rem; align-items: center; margin-bottom: 1.125rem; }
+  header div { min-width: 0; }
+  h2 { font-size: 1.875rem; font-weight: 700; line-height: 1.1; letter-spacing: -.02em; }
+  .info { margin-top: .25rem; font-size: .9375rem; color: var(--soft); white-space: pre-line; overflow-wrap: anywhere; }
+  header .info::first-line { color: var(--text); }
+
+  /* One colour per person, so the two cards are hard to mix up. */
+  #Dad { --person: var(--mint); }
+  #Mom { --person: var(--amber); }
+  .avatar {
+    position: relative; flex: none; display: grid; place-items: center; width: 3.75rem; height: 3.75rem;
+    border: 2px solid var(--person); border-radius: 50%; color: var(--person); font-size: 1.625rem; font-weight: 700;
+  }
+  section:has([data-tone="busy"]) .avatar::after {
+    content: ""; position: absolute; inset: -2px; border: 2px solid var(--person); border-radius: 50%;
+    animation: ping 1.6s infinite ease-out;
+  }
+
+  button, .button {
+    display: flex; align-items: center; justify-content: center; gap: .625rem; width: 100%; min-height: 3.5rem;
+    margin: .625rem 0 0; padding: .75rem 1rem; border: 1px solid var(--line); border-radius: 1rem;
+    background: #ffffff12; color: var(--text); font: inherit; font-weight: 600; text-align: center; cursor: pointer;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform .12s, background-color .2s, opacity .2s;
+  }
+  button.main { border-color: transparent; background: var(--mint); color: #05241f; }
+  button:active, .button:active { transform: scale(.98); }
+  button:disabled, [data-busy] .button { opacity: .45; pointer-events: none; }
+  svg { flex: none; width: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  :is(button, summary):focus-visible, .button:focus-within { outline: 3px solid var(--text); outline-offset: 3px; }
+
+  #notice { --tone: var(--soft); margin-top: 1rem; padding: .875rem 1rem; border-radius: 1rem; background: #0000004d; }
+  #notice:has(#status:empty) { margin: 0; padding: 0; }
+  #notice[data-tone="good"] { --tone: var(--mint); }
+  #notice[data-tone="bad"] { --tone: var(--coral); }
+  #status { display: flex; gap: .75rem; font-size: 1rem; overflow-wrap: anywhere; }
+  #status:not(:empty)::before { flex: none; width: 1.375rem; height: 1.375rem; border-radius: 50%; font-weight: 700; line-height: 1.375rem; text-align: center; color: var(--ink); background: var(--tone); }
+  [data-tone="good"] #status::before { content: "✓"; content: "✓" / ""; }
+  [data-tone="bad"] #status::before { content: "!"; content: "!" / ""; }
+  [data-tone="busy"] #status::before { content: ""; border: 3px solid var(--line); border-top-color: var(--mint); background: none; animation: spin .9s infinite linear; }
+  progress { appearance: none; -webkit-appearance: none; display: block; width: 100%; height: .375rem; margin-top: .75rem; border: 0; border-radius: 1rem; overflow: hidden; background: var(--line); }
+  progress[hidden] { display: none; }
+  progress::-webkit-progress-bar { background: var(--line); }
+  progress::-webkit-progress-value { border-radius: 1rem; background: var(--mint); transition: width .3s; }
+
+  details { padding: 0 1.25rem; }
+  details[open] { padding-bottom: 1.25rem; }
+  summary { display: flex; align-items: center; justify-content: space-between; min-height: 3.5rem; font-weight: 600; cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: ""; width: .5rem; height: .5rem; margin-right: .25rem; border: solid var(--soft); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .2s; }
+  details[open] summary::after { transform: rotate(225deg); }
+  details p.info { margin: 0 0 1rem; }
+  .button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  footer { margin-top: 1.5rem; color: var(--soft); font-size: .875rem; text-align: center; }
+
+  @keyframes rise { from { opacity: 0; transform: translateY(.75rem); } }
+  @keyframes ping { to { opacity: 0; transform: scale(1.5); } }
+  @keyframes spin { to { transform: rotate(1turn); } }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
 <h1>Band Export</h1>
-<p id="status" role="status">Loading…</p>
-<section>
-  <h2>Vii</h2>
-  <p id="Dad-info"></p>
-  <button id="Dad-sync">Sync Vii's band</button>
-  <button id="Dad-analyze" class="main">Analyze Vii in ChatGPT</button>
-  <a id="Dad-quick" hidden>Quick analysis without a file</a>
+<div id="notice" data-tone="busy">
+  <p id="status" role="status">Loading…</p>
+  <progress id="bar" max="7" aria-label="Sync progress" hidden></progress>
+</div>
+<section id="Dad">
+  <header>
+    <span class="avatar" aria-hidden="true">V</span>
+    <div>
+      <h2>Vii</h2>
+      <p id="Dad-info" class="info"></p>
+    </div>
+  </header>
+  <button id="Dad-sync"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4L4 9m0-5v5h5M4 13a8 8 0 0 0 14.3 4l1.7-2m0 5v-5h-5"/></svg>Sync Vii's band</button>
+  <button id="Dad-analyze" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M9 5h10v10"/></svg>Analyze Vii in ChatGPT</button>
 </section>
-<section>
-  <h2>Dee</h2>
-  <p id="Mom-info"></p>
-  <button id="Mom-sync">Sync Dee's band</button>
-  <button id="Mom-analyze" class="main">Analyze Dee in ChatGPT</button>
-  <a id="Mom-quick" hidden>Quick analysis without a file</a>
+<section id="Mom">
+  <header>
+    <span class="avatar" aria-hidden="true">D</span>
+    <div>
+      <h2>Dee</h2>
+      <p id="Mom-info" class="info"></p>
+    </div>
+  </header>
+  <button id="Mom-sync"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4L4 9m0-5v5h5M4 13a8 8 0 0 0 14.3 4l1.7-2m0 5v-5h-5"/></svg>Sync Dee's band</button>
+  <button id="Mom-analyze" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M9 5h10v10"/></svg>Analyze Dee in ChatGPT</button>
 </section>
-<details>
-  <summary>Backup</summary>
-  <p>The backup is not encrypted. Keep it somewhere private.</p>
-  <button id="backup">Save backup</button>
-  <label>Restore a backup <input id="restore" type="file" accept=".json,application/json"></label>
+<details id="files">
+  <summary>Backup and restore</summary>
+  <p class="info">Your history is saved only on this phone. The backup file is not encrypted, so keep it somewhere private.</p>
+  <button id="backup">Save a backup</button>
+  <label class="button">Restore from a backup<input id="restore" type="file" accept=".json,application/json"></label>
 </details>
-<script type="module" src="app.js?v=4"></script>
+<footer id="version"></footer>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>

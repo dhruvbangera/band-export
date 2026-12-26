@@ -1,12 +1,19 @@
-import { STREAMS, BATTERY, VERSION, START, CONTINUE, request, stripEnd, split, identity, toHex, buildExport, chatLink } from './band.js?v=4';
+import { STREAMS, BATTERY, VERSION, START, CONTINUE, request, stripEnd, split, identity, toHex, buildExport } from './band.js?v=5';
 
 // Full UUID strings, because Bluefy rejects the short numeric form.
 const uuid = short => `0000${short}-0000-1000-8000-00805f9b34fb`;
 const SERVICE = uuid('fff0'), WRITE = uuid('fff6'), NOTIFY = uuid('fff7');
 const PEOPLE = ['Dad', 'Mom']; // storage keys: renaming them would orphan saved records
 const NAMES = { Dad: 'Vii', Mom: 'Dee' };
+const CANCELLED = 'Cancelled.';
 const $ = id => document.getElementById(id);
-const say = text => { $('status').textContent = text; };
+const LABELS = { total: 'daily totals', steps: 'steps', sleep: 'sleep', hr: 'heart rate', hrv: 'HRV and stress', temp: 'temperature', spo2: 'blood oxygen' };
+// `step` is how many of the seven streams are done; without it the progress bar is hidden.
+const say = (text, step) => {
+  $('status').textContent = text;
+  $('bar').hidden = step === undefined;
+  $('bar').value = step ?? 0;
+};
 
 // ---- storage: one table of raw records, plus a small status entry per person ----
 const db = await new Promise((resolve, reject) => {
@@ -47,7 +54,7 @@ async function sync(person) {
   const owner = PEOPLE.find(p => p !== person && info(p).band === device.name);
   if (owner) throw new Error(`${device.name} is ${NAMES[owner]}'s band. Nothing was read.`);
   if (known.band && known.band !== device.name) throw new Error(`${NAMES[person]}'s band is ${known.band}, not ${device.name}. Nothing was read.`);
-  if (!known.band && !confirm(`Is "${device.name}" ${NAMES[person]}'s band? It will be remembered.`)) return 'Cancelled.';
+  if (!known.band && !confirm(`Is "${device.name}" ${NAMES[person]}'s band? It will be remembered.`)) throw CANCELLED;
 
   setInfo(person, { ...known, band: device.name }); // before reading, so a failed first sync cannot mix bands
   say('Connecting…');
@@ -83,8 +90,8 @@ async function sync(person) {
     const battery = await ask(BATTERY);
     const incomplete = [];
     let added = 0;
-    for (const [stream, { op }] of Object.entries(STREAMS)) {
-      say(`Reading ${stream}…`);
+    for (const [i, [stream, { op }]] of Object.entries(STREAMS).entries()) {
+      say(`Reading ${LABELS[stream]}…`, i);
       queue.length = 0;
       const rows = [];
       const fetched = Date.now();
@@ -110,8 +117,11 @@ async function sync(person) {
       firmware: version && version.slice(1, 5).join('.'),
       incomplete,
     });
-    return `${NAMES[person]}: ${added} new records${battery ? `, battery ${battery[1]}%` : ''}.` +
-      (incomplete.length ? ` Incomplete: ${incomplete.join(', ')}. Please sync again.` : ' Complete.');
+    if (incomplete.length) {
+      say('');
+      throw new Error(`Some data did not finish: ${incomplete.map(s => LABELS[s]).join(', ')}. Please sync again.`);
+    }
+    return `Sync complete. ${added.toLocaleString()} new records${battery ? `, band battery ${battery[1]}%` : ''}.`;
   } finally {
     device.gatt.disconnect();
   }
@@ -135,7 +145,7 @@ async function share(file, text) {
   const data = text ? { files: [file], text } : { files: [file] };
   if (!navigator.canShare?.(data)) return false;
   try { await navigator.share(data); return true; }
-  catch (e) { if (e.name === 'AbortError') throw new Error('Sharing was cancelled.'); return false; }
+  catch (e) { if (e.name === 'AbortError') throw CANCELLED; return false; }
 }
 const jsonFile = (name, content) => new File([JSON.stringify(content)], name, { type: 'application/json' });
 const today = () => new Date().toLocaleDateString('en-CA');
@@ -166,38 +176,56 @@ async function restore(file) {
 }
 
 // ---- screen ----
+function when(iso) {
+  const date = new Date(iso), yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const day = date.toDateString() === new Date().toDateString() ? 'today'
+    : date.toDateString() === yesterday.toDateString() ? 'yesterday'
+    : date.toLocaleDateString([], { day: 'numeric', month: 'short' });
+  return `${day} at ${date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+}
 async function render() {
   for (const person of PEOPLE) {
     const { band, lastSync, incomplete = [] } = info(person);
-    const rows = await load(person);
-    const count = rows.length;
-    // A plain link tapped by the user is what lets iOS open the ChatGPT app.
-    const link = $(`${person}-quick`);
-    link.hidden = !count;
-    if (count) {
-      const { url, text } = chatLink(buildExport(NAMES[person], rows, info(person)));
-      link.href = url;
-      link.onclick = () => { navigator.clipboard?.writeText(text).catch(() => {}); }; // in case the app opens empty
-    }
+    const count = (await load(person)).length;
     $(`${person}-info`).textContent = lastSync
-      ? `${band}\nLast sync: ${new Date(lastSync).toLocaleString()}\n${count} records${incomplete.length ? `, incomplete: ${incomplete.join(', ')}` : ''}`
-      : 'Never synced';
+      ? `Synced ${when(lastSync)}\n${count.toLocaleString()} records · ${band}${incomplete.length ? `\nIncomplete: ${incomplete.map(s => LABELS[s]).join(', ')}` : ''}`
+      : 'Not synced yet\nKeep the band close to this phone';
+    // The highlighted button is the next thing to do.
+    $(`${person}-analyze`).disabled = !count;
+    $(`${person}-analyze`).classList.toggle('main', count > 0);
+    $(`${person}-sync`).classList.toggle('main', !count);
   }
 }
-async function run(action) {
-  document.querySelectorAll('button').forEach(b => { b.disabled = true; });
+// Runs one action and reports it inside `card`, next to the button that was tapped.
+async function run(card, action) {
+  const controls = document.querySelectorAll('button, input');
+  const notice = $('notice');
+  controls.forEach(c => { c.disabled = true; });
+  document.body.toggleAttribute('data-busy', true);
+  $(card).append(notice);
+  notice.dataset.tone = 'busy';
   say('');
-  try { say(await action()); }
-  catch (e) { say(e?.name === 'NotFoundError' ? 'No band chosen. Close the Hume app on the phone that uses this band, then try again.' : `Problem${$('status').textContent && ` during "${$('status').textContent}"`}: ${e?.message ?? `Bluetooth error ${JSON.stringify(e)}`}`); }
-  document.querySelectorAll('button').forEach(b => { b.disabled = false; });
+  try {
+    say(await action());
+    notice.dataset.tone = 'good';
+  } catch (e) {
+    const stage = $('status').textContent;
+    say(e === CANCELLED ? e : e?.name === 'NotFoundError' ? 'No band chosen. Close the Hume app on the phone that uses this band, then try again.'
+      : `Problem${stage && ` during "${stage}"`}: ${e?.message ?? `Bluetooth error ${JSON.stringify(e)}`}`);
+    notice.dataset.tone = e === CANCELLED ? '' : 'bad';
+  }
+  document.body.toggleAttribute('data-busy', false);
+  controls.forEach(c => { c.disabled = false; });
   await render();
 }
 for (const person of PEOPLE) {
-  $(`${person}-sync`).onclick = () => run(() => sync(person));
-  $(`${person}-analyze`).onclick = () => run(() => shareFile(person));
+  $(`${person}-sync`).onclick = () => run(person, () => sync(person));
+  $(`${person}-analyze`).onclick = () => run(person, () => shareFile(person));
 }
-$('backup').onclick = () => run(backup);
-$('restore').onchange = e => { const [file] = e.target.files; e.target.value = ''; if (file) run(() => restore(file)); };
+$('backup').onclick = () => run('files', backup);
+$('restore').onchange = e => { const [file] = e.target.files; e.target.value = ''; if (file) run('files', () => restore(file)); };
 navigator.storage?.persist?.();
 await render();
-say('Ready. Version 4.');
+say('');
+$('version').textContent = 'Version 5';
