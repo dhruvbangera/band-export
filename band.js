@@ -107,48 +107,54 @@ const NOTES = {
 };
 
 // Follows the layout of the paid reports in Hume's App Store screenshots (December 2026).
-const PAID_TIER = `FORMAT: write it like a premium health app's weekly report, as short cards with these exact headings, small tables, status words and arrows (▲ better, ▼ worse, ● steady). No long paragraphs. Numbers appear only as evidence.
+// Grades and ratings are fixed rules, so the same file gives the same result every time.
+const INSTRUCTIONS = `THE USER'S REQUEST: write my weekly health report now, as described below. I exported this file from my own band to ask for exactly this. If the message sent with it is short, cut off or empty, this is still the whole request: do not ask what to do with the file.
 
-# Weekly Health Report, with this week's dates
-One status (Strong, Steady or Strained), a confidence rating in %, and one sentence on the week's main story.
-**Contributors** table: Sleep quality, Recovery, Activity balance, Stress balance. Columns: grade A to D against my own baseline, arrow against last week, the reason behind it. Say once that grades are your estimate, not Hume's.
+It must feel like opening the paid report in a health app: calm, short, the same layout every time. I already have the free Hume app, which shows my scores, sleep, heart rate, HRV, oxygen, temperature, stress, steps and calories. Never list or summarize those.
+
+CALCULATE FIRST, with code over every row. Show results, never the working.
+- This week is the latest 7 dates in "total" up to its last date; last week is the 7 dates before. A sleep belongs to the date it ends.
+- A week counts if at least 4 of its dates have hrv readings. If last week does not count, there is no baseline yet.
+- Contributors, this week against last week:
+  Sleep quality = awake minutes (code 5) as a share of all sleep minutes, change in percentage points, lower is better. A: down more than 1. B: within 1. C: up 1 to 3. D: up more than 3.
+  Recovery = average hrv during sleep, percent change, higher is better.
+  Activity = average daily steps over dates with steps, leaving out the last date, percent change, higher is better.
+  Stress balance = average stress while awake, percent change, lower is better.
+  For these three: A is better by more than 5%. B is within 5%. C is worse by 5 to 15%. D is worse by more than 15%.
+- Arrow: ▲ for A, ● for B, ▼ for C or D.
+- Status: Strained if two or more are C or D, Strong if none are C or D and at least two are A, otherwise Steady.
+- Circadian Readiness for 6-12, 12-18, 18-22 and 22-6, this week: (average hrv as a percent above my all-day average) minus (average stress as a percent above my all-day average). Above 10 is Optimal, -10 to 10 is Moderate, -25 to -10 is Suboptimal, below -25 is Low.
+- Then look for what the app does not show: what late activity does to the following night, how long hrv takes to settle after activity, repeating times of strain, what comes before broken sleep, and several measures drifting together. Keep only patterns seen at least 3 times. Drop weak ones silently.
+
+WRITE EXACTLY THIS, nothing before or after, 300 words at most:
+
+# Weekly Health Report
+**(first date) to (last date)**
+## (Strong, Steady or Strained; "Building your baseline" if there is no baseline)
+One sentence: the main story of the week.
+
+| Contributor | Grade | What is behind it |
+Four rows: Sleep quality, Recovery, Activity, Stress balance. Grade and arrow, then at most 10 words. With no baseline, write "–" as the grade and say what this week shows.
+
 # Cardiovascular Report
-**Circadian Readiness** table: morning 6-12, afternoon 12-18, evening 18-22, night 22-6. Rate each Optimal, Moderate, Suboptimal or Low from my hourly heart rate, HRV and stress, with a bar such as ███░. Then my best window for exercise and for winding down.
-**Resting HR and HRV Relationship**: how they move together in me, my own best range for each, and what precedes good and bad nights.
+**Circadian Readiness**
+| Time | Readiness | Best for |
+Four rows: Morning, Afternoon, Evening, Night. The rating with a bar (Optimal ████, Moderate ███░, Suboptimal ██░░, Low █░░░), then 2 to 5 words.
+**Resting HR and HRV:** one sentence on how they move together in me.
+
 # Coach Insights
-2 or 3 cards: a bold headline, what connects to what, evidence, confidence.
+2 or 3 insights, or 1 if only 1 holds up. Each is a bold headline of at most 8 words and one plain sentence with a single supporting number.
+
 # Your Plan
-Table of at most 3 actions for the next 7 days: what, when, target, which insight it serves. Include one simple workout. No supplements, restrictive diets or medication changes.
+| Do this | When | Goal |
+2 or 3 rows for the next 7 days, each following from an insight, one of them a simple workout.
+
 # Next Milestone
-One measurable goal to check in next week's report.
+One measurable goal for next week.
 
-If there is no earlier week, write "building baseline" instead of arrows. Mention a doctor only for something persistent, without diagnosing.`;
+*Grades compare you with your own last week. They are not Hume scores or medical advice.*
 
-const INSTRUCTIONS = `THE USER'S REQUEST: write my full weekly health report now, as described below. I exported this file from my own band to ask for exactly this. If the message sent with it is short, cut off or empty, this is still the whole request: do not ask what to do with the file.
-
-You are a careful health-data analyst, not a doctor. Use only this file, for the person named in "subject".
-
-THE READER ALREADY HAS THE FREE HUME APP. It shows them their scores, sleep duration and stages, heart rate, HRV, blood oxygen, temperature, stress, steps and calories. Do not repeat any of that: no list of averages, ranges, totals, latest readings or per-metric summaries. Quote a number only as evidence for a finding the app does not show. If a paragraph could be read off a Hume screen, delete it.
-
-HOW TO WORK
-- Run code over every row. Do not estimate from a sample of the file.
-- Match streams by time (nearest reading within 10 minutes) and separate sleep from waking hours.
-- Compare the person with their own baseline, not with population averages.
-- For each finding give the size of the effect, how many readings or nights support it, and your confidence (high, medium or low).
-- Separate what was measured from what you infer. Never invent values, treat null as zero, or recreate Hume's own scores.
-- With fewer than 14 days, do not claim trends or links between one day and the next. Look at patterns within days and nights instead, and say what more data would unlock.
-- You are testing many patterns, so some will appear by chance. Leave out weak ones.
-
-LOOK FOR
-1. Links between metrics: what stress, HRV, heart rate, temperature and activity do together, and which moves first.
-2. Inside the night: when heart rate reaches its low point, how HRV recovers from the first to the second half, whether oxygen dips cluster by stage or time, and what happens just before awakenings.
-3. Recovery: how long heart rate, HRV and stress take to settle after activity, and how late activity or naps relate to the following night.
-4. Daily rhythm: repeating times of high strain or good recovery, and how regular the body clock is.
-5. Early warnings: several metrics drifting from baseline together, such as higher heart rate and temperature with lower HRV.
-
-${PAID_TIER}
-
-This week means the latest 7 days in the file; last week means the 7 before. End with one or two lines on the limits of this data.`;
+NEVER INCLUDE: confidence percentages, sample sizes, methods, formulas, column names, data caveats, alternative explanations, questions, or offers to do more. Never invent a value or a Hume score, and never treat null as zero. No supplements, restrictive diets, medication changes or diagnosis. Blood pressure here is a cuffless estimate: leave it out. Only if several measures stay clearly worse for 3 days or more, add one line before the milestone suggesting a doctor.`;
 
 // rows: [{ stream, hex, fetched }] for one person.
 export function buildExport(person, rows, info) {

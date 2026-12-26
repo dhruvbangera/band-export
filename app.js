@@ -1,4 +1,4 @@
-import { STREAMS, BATTERY, VERSION, START, CONTINUE, request, stripEnd, split, identity, toHex, buildExport } from './band.js?v=7';
+import { STREAMS, BATTERY, VERSION, START, CONTINUE, request, stripEnd, split, identity, toHex, buildExport } from './band.js?v=10';
 
 // Full UUID strings, because Bluefy rejects the short numeric form.
 const uuid = short => `0000${short}-0000-1000-8000-00805f9b34fb`;
@@ -222,4 +222,4 @@ $('restore').onchange = e => { const [file] = e.target.files; e.target.value = '
 navigator.storage?.persist?.();
 await render();
 say('');
-$('version').textContent = 'Version 9';
+$('version').textContent = 'Version 10';
